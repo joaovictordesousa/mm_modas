@@ -8,6 +8,10 @@
 
     <div class="app-container dashboard-content py-8">
 
+        @if (session('success'))
+            <div class="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800" role="status">{{ session('success') }}</div>
+        @endif
+
         <!-- 1. Card de Boas-vindas -->
         <section class="welcome-card">
             <div class="welcome-copy">
@@ -22,6 +26,19 @@
                 <span class="art-monogram">M</span>
                 <span class="art-sparkle">✳</span>
             </div>
+        </section>
+
+        <section class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2" aria-label="Relatório de faturamento">
+            <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+                <span class="eyebrow">FATURAMENTO DO MÊS · {{ now()->format('m/Y') }}</span>
+                <p class="mt-3 font-serif text-3xl text-gray-900">R$ {{ number_format((float) $faturamentoMes, 2, ',', '.') }}</p>
+                <p class="mt-1 text-sm text-gray-500">Total das vendas neste mês.</p>
+            </article>
+            <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+                <span class="eyebrow">FATURAMENTO DO ANO · {{ now()->format('Y') }}</span>
+                <p class="mt-3 font-serif text-3xl text-gray-900">R$ {{ number_format((float) $faturamentoAno, 2, ',', '.') }}</p>
+                <p class="mt-1 text-sm text-gray-500">Total das vendas neste ano.</p>
+            </article>
         </section>
 
         <!-- 2. Tabela de Vendas (Agora ela vem logo depois do card roxo) -->
@@ -80,10 +97,10 @@
                                     </td>
                                     <td class="whitespace-nowrap px-6 py-4 text-center">
                                         <div class="flex items-center justify-center gap-2 opacity-60 group-hover:opacity-100 transition">
-                                            <a href="#" title="Ver detalhes" class="p-1.5 text-gray-400 hover:text-[#743e53] hover:bg-[#743e53]/10 rounded-md transition">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                            <a href="{{ route('dashboard.vendas.edit', $venda) }}" title="Editar venda" aria-label="Editar venda de {{ $venda->cliente_nome }}" class="p-1.5 text-gray-400 hover:text-[#743e53] hover:bg-[#743e53]/10 rounded-md transition">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.862 4.487l2.651 2.651M4 20l4.548-.91L19.5 8.138a1.875 1.875 0 00-2.652-2.652L5.897 16.44 4 20z"></path></svg>
                                             </a>
-                                            <form action="#" method="POST" class="inline" onsubmit="return confirm('Tem certeza que deseja excluir esta venda?');">
+                                            <form action="{{ route('dashboard.vendas.destroy', $venda) }}" method="POST" class="inline" onsubmit="return confirm('Tem certeza que deseja excluir esta venda?');">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" title="Excluir venda" class="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition">
@@ -114,6 +131,51 @@
                     <div class="border-t border-gray-100 bg-gray-50/50 px-6 py-4">
                         {{ $vendas->links() }}
                     </div>
+                @endif
+            </div>
+        </section>
+
+        <section class="mt-12" aria-labelledby="client-report-heading">
+            <div class="mb-5">
+                <span class="eyebrow">RELATÓRIO POR CLIENTE</span>
+                <h2 id="client-report-heading" class="mt-2 font-serif text-2xl font-normal text-gray-900">Faturamento de cada cliente</h2>
+                <p class="mt-1 text-sm text-gray-500">Acumulado de todas as vendas cadastradas para cada cliente.</p>
+            </div>
+
+            <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 text-left text-sm">
+                        <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                            <tr>
+                                <th scope="col" class="px-6 py-3.5 font-semibold">Cliente</th>
+                                <th scope="col" class="px-6 py-3.5 text-center font-semibold">Vendas</th>
+                                <th scope="col" class="px-6 py-3.5 font-semibold">Última venda</th>
+                                <th scope="col" class="px-6 py-3.5 text-right font-semibold">Faturado</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @forelse ($relatorioClientes as $cliente)
+                                <tr class="hover:bg-gray-50/60">
+                                    <td class="px-6 py-4 font-medium text-gray-900">
+                                        {{ $cliente->cliente_nome }}
+                                        @if ($cliente->cliente_documento)
+                                            <span class="mt-1 block text-xs font-normal text-gray-500">{{ $cliente->cliente_documento }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-center text-gray-600">{{ $cliente->quantidade_vendas }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-gray-600">{{ \Illuminate\Support\Carbon::parse($cliente->ultima_venda)->format('d/m/Y') }}</td>
+                                    <td class="whitespace-nowrap px-6 py-4 text-right font-semibold text-gray-900">R$ {{ number_format((float) $cliente->total_faturado, 2, ',', '.') }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="4" class="px-6 py-10 text-center text-sm text-gray-500">O relatório por cliente aparecerá após o cadastro das primeiras vendas.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                @if ($relatorioClientes->hasPages())
+                    <div class="border-t border-gray-100 px-6 py-4">{{ $relatorioClientes->links() }}</div>
                 @endif
             </div>
         </section>

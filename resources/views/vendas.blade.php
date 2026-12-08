@@ -1,9 +1,11 @@
+@php($isEditing = isset($venda))
+
 <x-app-layout>
     <!-- 1. O Header deve conter APENAS o título -->
     <x-slot name="header">
         <div>
             <span class="eyebrow text-xs uppercase tracking-widest text-gray-400">ÁREA DE ADMINISTRADOR</span>
-            <h1 class="page-title font-serif text-3xl text-gray-900 mt-1">REGISTRO DE VENDAS</h1>
+            <h1 class="page-title font-serif text-3xl text-gray-900 mt-1">{{ $isEditing ? 'EDITAR VENDA' : 'REGISTRO DE VENDAS' }}</h1>
         </div>
     </x-slot>
 
@@ -25,8 +27,11 @@
                 </div>
             @endif
 
-            <form action="{{ route('dashboard.vendas.store') }}" method="POST" data-sale-form>
+            <form action="{{ $isEditing ? route('dashboard.vendas.update', $venda) : route('dashboard.vendas.store') }}" method="POST" data-sale-form>
                 @csrf
+                @if ($isEditing)
+                    @method('PATCH')
+                @endif
 
                 <!-- Card Principal -->
                 <div class="bg-white overflow-hidden shadow-sm sm:rounded-xl border border-gray-100">
@@ -42,25 +47,25 @@
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div>
                                 <label for="cliente_nome" class="block text-sm font-medium text-gray-700 mb-1">Nome do Cliente</label>
-                                <input type="text" name="cliente_nome" id="cliente_nome" value="{{ old('cliente_nome') }}" maxlength="255" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="Ex: João da Silva" required>
+                                <input type="text" name="cliente_nome" id="cliente_nome" value="{{ old('cliente_nome', $venda->cliente_nome ?? '') }}" maxlength="255" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="Ex: João da Silva" required>
                             </div>
                             <div>
                                 <label for="cliente_documento" class="block text-sm font-medium text-gray-700 mb-1">CPF / CNPJ</label>
-                                <input type="text" name="cliente_documento" id="cliente_documento" value="{{ old('cliente_documento') }}" inputmode="numeric" maxlength="18" data-mask="cpf-cnpj" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="000.000.000-00">
+                                <input type="text" name="cliente_documento" id="cliente_documento" value="{{ old('cliente_documento', $venda->cliente_documento ?? '') }}" inputmode="numeric" maxlength="18" data-mask="cpf-cnpj" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="000.000.000-00">
                             </div>
                             <div>
                                 <label for="cliente_telefone" class="block text-sm font-medium text-gray-700 mb-1">Telefone</label>
-                                <input type="text" name="cliente_telefone" id="cliente_telefone" value="{{ old('cliente_telefone') }}" inputmode="tel" maxlength="15" data-mask="phone" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="(00) 00000-0000" required>
+                                <input type="text" name="cliente_telefone" id="cliente_telefone" value="{{ old('cliente_telefone', $venda->cliente_telefone ?? '') }}" inputmode="tel" maxlength="15" data-mask="phone" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="(00) 00000-0000" required>
                             </div>
                             <div>
                                 <label for="forma_pagamento" class="block text-sm font-medium text-gray-700 mb-1">Forma de pagamento</label>
                                 <select name="forma_pagamento" id="forma_pagamento" class="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" required>
                                     <option value="">Selecione a forma de pagamento</option>
-                                    <option value="dinheiro" @selected(old('forma_pagamento') === 'dinheiro')>Dinheiro</option>
-                                    <option value="pix" @selected(old('forma_pagamento') === 'pix')>Pix</option>
-                                    <option value="cartao_credito" @selected(old('forma_pagamento') === 'cartao_credito')>Cartão de crédito</option>
-                                    <option value="cartao_debito" @selected(old('forma_pagamento') === 'cartao_debito')>Cartão de débito</option>
-                                    <option value="transferencia" @selected(old('forma_pagamento') === 'transferencia')>Transferência</option>
+                                    <option value="dinheiro" @selected(old('forma_pagamento', $venda->forma_pagamento ?? '') === 'dinheiro')>Dinheiro</option>
+                                    <option value="pix" @selected(old('forma_pagamento', $venda->forma_pagamento ?? '') === 'pix')>Pix</option>
+                                    <option value="cartao_credito" @selected(old('forma_pagamento', $venda->forma_pagamento ?? '') === 'cartao_credito')>Cartão de crédito</option>
+                                    <option value="cartao_debito" @selected(old('forma_pagamento', $venda->forma_pagamento ?? '') === 'cartao_debito')>Cartão de débito</option>
+                                    <option value="transferencia" @selected(old('forma_pagamento', $venda->forma_pagamento ?? '') === 'transferencia')>Transferência</option>
                                 </select>
                             </div>
                         </div>
@@ -84,7 +89,7 @@
                         </div>
 
                         <div class="space-y-4" data-item-list>
-                            @foreach (old('items', [['descricao' => '', 'quantidade' => 1, 'valor_unitario' => '']]) as $index => $item)
+                            @foreach (old('items', $isEditing ? $venda->itens : [['descricao' => '', 'quantidade' => 1, 'valor_unitario' => '']]) as $index => $item)
                                 <div class="grid grid-cols-12 gap-4 items-end bg-gray-50 p-4 rounded-lg border border-gray-200" data-sale-item>
                                     <div class="col-span-12 md:col-span-5">
                                         <label for="item-descricao-{{ $index }}" class="block text-xs font-medium text-gray-500 mb-1">Produto / Serviço</label>
@@ -140,7 +145,7 @@
                     <div class="p-6 bg-gray-50/50 flex flex-col md:flex-row justify-between items-center gap-6">
                         <div class="text-sm text-gray-500 w-full md:w-auto">
                             <label class="block text-sm font-medium text-gray-700 mb-1">Observações</label>
-                            <textarea name="observacoes" maxlength="5000" class="w-full md:w-80 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" rows="2" placeholder="Informações adicionais...">{{ old('observacoes') }}</textarea>
+                            <textarea name="observacoes" maxlength="5000" class="w-full md:w-80 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" rows="2" placeholder="Informações adicionais...">{{ old('observacoes', $venda->observacoes ?? '') }}</textarea>
                         </div>
 
                         <div class="flex flex-col items-end gap-4 w-full md:w-auto">
@@ -154,7 +159,7 @@
                                     Cancelar
                                 </a>
                                 <button type="submit" class="w-full md:w-auto px-6 py-2 bg-gray-900 border border-transparent rounded-md text-sm font-medium text-white hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 transition">
-                                    Salvar Venda
+                                    {{ $isEditing ? 'Atualizar Venda' : 'Salvar Venda' }}
                                 </button>
                             </div>
                         </div>
