@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Vendas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class VendasController extends Controller
@@ -12,14 +13,30 @@ class VendasController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(): View
     {
-        $vendas = Vendas::query()
-            ->where('user_id', auth()->id())
-            ->latest()
-            ->paginate(10);
+        $query = Vendas::query()->where('user_id', auth()->id());
 
-        return view('dashboard', compact('vendas'));
+        $vendas = (clone $query)
+            ->latest()
+            ->paginate(10, ['*'], 'vendas_page');
+
+        $now = now();
+        $faturamentoMes = (clone $query)
+            ->whereBetween('created_at', [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()])
+            ->sum('total');
+
+        $faturamentoAno = (clone $query)
+            ->whereBetween('created_at', [$now->copy()->startOfYear(), $now->copy()->endOfYear()])
+            ->sum('total');
+
+        $relatorioClientes = (clone $query)
+            ->selectRaw('cliente_nome, cliente_documento, COUNT(*) as quantidade_vendas, SUM(total) as total_faturado, MAX(created_at) as ultima_venda')
+            ->groupBy('cliente_nome', 'cliente_documento')
+            ->orderByDesc('total_faturado')
+            ->paginate(10, ['*'], 'clientes_page');
+
+        return view('dashboard', compact('vendas', 'faturamentoMes', 'faturamentoAno', 'relatorioClientes'));
     }
 
     /**
@@ -35,10 +52,55 @@ class VendasController extends Controller
         return view('vendas', compact('vendas'));
     }
 
+    public function edit(Vendas $venda): View
+    {
+        $venda = $this->ownedSale($venda);
+        $vendas = Vendas::query()
+            ->where('user_id', auth()->id())
+            ->latest()
+            ->paginate(10);
+
+        return view('vendas', compact('vendas', 'venda'));
+    }
+
+    public function update(Request $request, Vendas $venda): RedirectResponse
+    {
+        $venda = $this->ownedSale($venda);
+        $venda->update($this->saleAttributes($this->validatedSaleData($request)));
+
+        return redirect()->route('dashboard')->with('success', 'Venda atualizada com sucesso.');
+    }
+
+    public function destroy(Vendas $venda): RedirectResponse
+    {
+        $this->ownedSale($venda)->delete();
+
+        return redirect()->route('dashboard')->with('success', 'Venda excluída com sucesso.');
+    }
+
+    private function ownedSale(Vendas $venda): Vendas
+    {
+        abort_unless((int) $venda->user_id === (int) auth()->id(), 404);
+
+        return $venda;
+    }
+
     /**
      * Store a newly created resource in storage.
      */
     public function store(Request $request): RedirectResponse
+    {
+        Vendas::create([
+            ...$this->saleAttributes($this->validatedSaleData($request)),
+            'user_id' => $request->user()->id,
+        ]);
+
+        return redirect()
+            ->route('dashboard')
+            ->with('success', 'Venda cadastrada com sucesso.');
+    }
+
+    private function validatedSaleData(Request $request): array
     {
         $items = $request->input('items', []);
 
@@ -61,7 +123,7 @@ class VendasController extends Controller
 
         $request->merge(['items' => $items]);
 
-        $validated = $request->validate([
+        return $request->validate([
             'cliente_nome' => ['required', 'string', 'max:255'],
             'cliente_telefone' => ['required', 'string', 'max:20'],
             'cliente_documento' => ['nullable', 'string', 'max:20'],
@@ -78,7 +140,10 @@ class VendasController extends Controller
             'items.*.quantidade.min' => 'A quantidade de cada item deve ser pelo menos 1.',
             'items.*.valor_unitario.min' => 'O valor de cada item deve ser maior que zero.',
         ]);
+    }
 
+    private function saleAttributes(array $validated): array
+    {
         $items = collect($validated['items'])->values()->map(fn (array $item) => [
             'descricao' => $item['descricao'],
             'quantidade' => (int) $item['quantidade'],
@@ -91,58 +156,19 @@ class VendasController extends Controller
         ));
 
         if ($totalCents > 9_999_999_999) {
-            return back()
-                ->withInput()
-                ->withErrors(['items' => 'O total da venda não pode ultrapassar R$ 99.999.999,99.']);
+            throw ValidationException::withMessages([
+                'items' => 'O total da venda não pode ultrapassar R$ 99.999.999,99.',
+            ]);
         }
 
-        $total = $totalCents / 100;
-
-        Vendas::create([
-            'user_id' => $request->user()->id,
+        return [
             'cliente_nome' => $validated['cliente_nome'],
             'cliente_telefone' => $validated['cliente_telefone'],
             'cliente_documento' => $validated['cliente_documento'] ?? null,
             'forma_pagamento' => $validated['forma_pagamento'],
             'itens' => $items,
-            'total' => number_format($total, 2, '.', ''),
+            'total' => number_format($totalCents / 100, 2, '.', ''),
             'observacoes' => $validated['observacoes'] ?? null,
-        ]);
-
-        return redirect()
-            ->route('dashboard.vendas')
-            ->with('success', 'Venda cadastrada com sucesso.');
-    }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(Vendas $vendas)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Vendas $vendas)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Vendas $vendas)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Vendas $vendas)
-    {
-        //
+        ];
     }
 }
